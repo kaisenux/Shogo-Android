@@ -25,3 +25,6 @@ This is a mobile client, not a complete self-hosted Shogo server. Signing in and
 - Source revision: `v2.7.2`
 - The upstream `apps/mobile/` client is MIT-licensed. Other upstream directories have separate licenses; consult the upstream `LICENSE`, `NOTICE`, `TRADEMARK.md`, and `docs/LICENSING.md` before copying, modifying, or redistributing additional components.
 - This is an unofficial community build and is not affiliated with or endorsed by Shogo Technologies. Shogo names and logos remain subject to the upstream trademark policy.
+
+
+The APK build workflow is configured under `.github/workflows/build-android.yml`.
