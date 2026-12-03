@@ -50,9 +50,9 @@ jobs:
         working-directory: upstream
         run: bun install --frozen-lockfile
 
-      - name: Build the Shogo SDK workspace
+      - name: Build Shogo workspace packages in dependency order
         working-directory: upstream
-        run: bun run build:sdk
+        run: bun run build:packages
 
       - name: Generate Android project
         working-directory: upstream/apps/mobile
