@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   android:
-    name: Build APK from Shogo v2.7.2
+    name: Build Shogo ARMv7 debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -55,32 +55,40 @@ jobs:
         working-directory: upstream/apps/mobile
         run: bunx expo prebuild --platform android --no-install
 
-      - name: Build ARMv7 and ARM64 debug APK
+      - name: Build 32-bit ARM debug APK
         working-directory: upstream/apps/mobile/android
-        run: ./gradlew --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a assembleDebug
+        run: ./gradlew --no-daemon -PreactNativeArchitectures=armeabi-v7a assembleDebug
 
-      - name: Check APK architectures
+      - name: Verify 32-bit ARM native libraries
         working-directory: upstream/apps/mobile/android
         shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           echo "APK size:"
           du -h "$APK"
-          echo "Included native ABIs:"
-          unzip -l "$APK" | grep -E 'lib/(armeabi-v7a|arm64-v8a)/' | cut -d/ -f2 | sort -u || true
-          if unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'; then
-            echo "ARMV7_SUPPORTED=true" >> "$GITHUB_STEP_SUMMARY"
-            echo "The APK contains armeabi-v7a native libraries." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "ARMV7_SUPPORTED=false" >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::The APK does not contain armeabi-v7a native libraries and may not install on 32-bit ARM phones."
+          echo "Native library ABIs:"
+          unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && $2 ~ /^(armeabi-v7a|arm64-v8a|x86|x86_64)$/ { print $2 }' | sort -u
+          if ! unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/.*\.so$'; then
+            echo "::error::APK does not contain armeabi-v7a native libraries."
+            exit 1
           fi
+          if unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'; then
+            echo "::error::Unexpected arm64 libraries found in ARMv7-only APK."
+            exit 1
+          fi
+          {
+            echo "## ARMv7 build check"
+            echo "- APK contains armeabi-v7a native libraries."
+            echo "- This is a debug/test build, not a supported production release."
+            echo "- Shogo uses React Native 0.86.3; debug compatibility does not guarantee release stability on 32-bit Android."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APK artifact
+      - name: Upload ARMv7 debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-debug-apk
+          name: shogo-armv7-debug-apk
           path: upstream/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
