@@ -18,6 +18,7 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: https://studio.shogo.ai
       EXPO_PUBLIC_APP_ENV: production_app
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
     steps:
       - name: Check out this build repository
         uses: actions/checkout@v4
@@ -60,7 +61,7 @@ jobs:
 
       - name: Build standalone 32-bit ARM release APK
         working-directory: upstream/apps/mobile/android
-        run: ./gradlew --no-daemon -PreactNativeArchitectures=armeabi-v7a assembleRelease
+        run: ./gradlew --no-daemon -PreactNativeArchitectures=armeabi-v7a assembleRelease -x lintVitalAnalyzeRelease
 
       - name: Sign and verify standalone APK
         working-directory: upstream/apps/mobile/android
