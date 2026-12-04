@@ -4,7 +4,7 @@ This repository builds a signed, standalone 32-bit ARM (armeabi-v7a) APK from th
 
 ## Build the APK
 
-The GitHub Actions workflow runs automatically when the build workflow or README changes. You can also open the Actions tab, choose Build Android APK, and select Run workflow.
+The GitHub Actions workflow runs automatically when the build workflow or README changes. The CI build skips optional Sentry source-map upload (which requires a private token) and the Android lint-vital analysis task, while still verifying the generated APK signature and ARMv7 native libraries. You can also open the Actions tab, choose Build Android APK, and select Run workflow.
 
 When the run succeeds, open the completed workflow run, find Artifacts, and download `shogo-armv7-standalone-apk`. Install the APK on a compatible 32-bit ARM Android device.
 
