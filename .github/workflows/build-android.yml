@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   android:
-    name: Build Shogo ARMv7 debug APK
+    name: Build Shogo ARMv7 standalone APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -58,40 +58,69 @@ jobs:
         working-directory: upstream/apps/mobile
         run: bunx expo prebuild --platform android --no-install
 
-      - name: Build 32-bit ARM debug APK
+      - name: Build standalone 32-bit ARM release APK
         working-directory: upstream/apps/mobile/android
-        run: ./gradlew --no-daemon -PreactNativeArchitectures=armeabi-v7a assembleDebug
+        run: ./gradlew --no-daemon -PreactNativeArchitectures=armeabi-v7a assembleRelease
 
-      - name: Verify 32-bit ARM native libraries
+      - name: Sign and verify standalone APK
         working-directory: upstream/apps/mobile/android
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
+          APK_DIR="app/build/outputs/apk/release"
+          UNSIGNED_APK="$(find "$APK_DIR" -maxdepth 1 -name '*unsigned*.apk' -print -quit)"
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK="$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
+          fi
+          test -n "$UNSIGNED_APK"
+          test -s "$UNSIGNED_APK"
+
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/zipalign"
+          test -x "$BUILD_TOOLS/apksigner"
+
+          KEYSTORE="$RUNNER_TEMP/shogo-release.p12"
+          ALIGNED_APK="$RUNNER_TEMP/shogo-armv7-aligned.apk"
+          SIGNED_APK="$RUNNER_TEMP/shogo-armv7-release.apk"
+          STORE_PASSWORD="shogo-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-temporary"
+
+          keytool -genkeypair -v -storetype PKCS12 -keystore "$KEYSTORE" \
+            -alias shogo -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \
+            -dname "CN=Unofficial Shogo ARMv7 Build, OU=Android, O=Community, C=EG"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 \
+            --ks-key-alias shogo --ks-pass "pass:$STORE_PASSWORD" \
+            --key-pass "pass:$STORE_PASSWORD" --out "$SIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+
           echo "APK size:"
-          du -h "$APK"
+          du -h "$SIGNED_APK"
           echo "Native library ABIs:"
-          unzip -Z1 "$APK" | awk -F/ '$1 == "lib" && $2 ~ /^(armeabi-v7a|arm64-v8a|x86|x86_64)$/ { print $2 }' | sort -u
-          if ! unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/.*\.so$'; then
+          unzip -Z1 "$SIGNED_APK" | awk -F/ '$1 == "lib" && $2 ~ /^(armeabi-v7a|arm64-v8a|x86|x86_64)$/ { print $2 }' | sort -u
+          if ! unzip -Z1 "$SIGNED_APK" | grep -q '^lib/armeabi-v7a/.*\.so$'; then
             echo "::error::APK does not contain armeabi-v7a native libraries."
             exit 1
           fi
-          if unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'; then
+          if unzip -Z1 "$SIGNED_APK" | grep -q '^lib/arm64-v8a/'; then
             echo "::error::Unexpected arm64 libraries found in ARMv7-only APK."
             exit 1
           fi
           {
-            echo "## ARMv7 build check"
-            echo "- APK contains armeabi-v7a native libraries."
-            echo "- This is a debug/test build, not a supported production release."
-            echo "- Shogo uses React Native 0.86.3; debug compatibility does not guarantee release stability on 32-bit Android."
+            echo "## ARMv7 standalone APK check"
+            echo "- APK was built with the release variant, signed, and signature-verified."
+            echo "- APK contains armeabi-v7a native libraries only."
+            echo "- A successful build does not guarantee runtime compatibility on every 32-bit Android device."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload ARMv7 debug APK
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$SIGNED_APK" "$GITHUB_WORKSPACE/output/shogo-armv7-standalone.apk"
+
+      - name: Upload standalone ARMv7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: shogo-armv7-debug-apk
-          path: upstream/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: shogo-armv7-standalone-apk
+          path: output/shogo-armv7-standalone.apk
           if-no-files-found: error
           retention-days: 14
