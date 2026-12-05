@@ -16,6 +16,20 @@ The build targets only armeabi-v7a and verifies the APK's native libraries and A
 
 The app is configured for the official Shogo Cloud mobile endpoint at `https://studio.shogo.ai` with the production app environment. The app does not embed a personal API key; sign-in requires a Shogo account and whatever access the official service requires. This is a mobile client, not a self-hosted Shogo backend.
 
+## AI/ML API credential smoke test
+
+This repository is a build wrapper; it downloads the Shogo mobile source during CI. The smoke test below verifies AI/ML API credentials and model availability, but does not replace Shogo Cloud or switch the app's production chat runtime. A real app integration needs a protected server-side proxy; never put the provider key in an Expo `EXPO_PUBLIC_*` variable or inside the APK.
+
+For local testing, copy `.env.example` to `.env`, set `AIMLAPI_API_KEY` in `.env`, then run:
+
+```sh
+node --env-file=.env scripts/test-aimlapi.mjs
+```
+
+The script first calls `GET /models`, confirms `alibaba/qwen3.7-max` is listed, then sends the `Say hello` chat-completion test. It prints the provider response or the HTTP error body. `.env` is ignored by Git; only the empty `.env.example` template is tracked.
+
+For an automated GitHub Actions test, add a repository Actions secret named `AIMLAPI_API_KEY`. The build workflow runs the same smoke test when that secret is configured. Do not add the key to source files, workflow YAML, build arguments, or APK environment variables.
+
 ## Upstream source and licenses
 
 - Upstream source: https://github.com/shogo-labs/shogo-ai
