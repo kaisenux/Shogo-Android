@@ -8,16 +8,16 @@ if (!apiKey) {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(\`${baseUrl}${path}\`, {
+  const response = await fetch(baseUrl + path, {
     ...options,
     headers: {
-      Authorization: \`Bearer ${apiKey}\`,
+      Authorization: "Bearer " + apiKey,
       ...(options.headers || {}),
     },
   });
   const body = await response.text();
   if (!response.ok) {
-    console.error(\`HTTP ${response.status} ${response.statusText}\`);
+    console.error("HTTP " + response.status + " " + response.statusText);
     console.error(body);
     process.exit(1);
   }
@@ -33,15 +33,15 @@ console.log("Fetching available AI/ML API models...");
 const modelsResponse = await request("/models");
 const models = Array.isArray(modelsResponse.data) ? modelsResponse.data : [];
 const modelIds = models.map((item) => item.id).filter(Boolean);
-console.log(\`Available models returned: ${modelIds.length}\`);
+console.log("Available models returned: " + modelIds.length);
 console.log(modelIds.join("\n"));
 
 if (!modelIds.includes(model)) {
-  console.error(\`Configured model "${model}" was not present in GET /models.\`);
+  console.error('Configured model "' + model + '" was not present in GET /models.');
   process.exit(1);
 }
 
-console.log(\`Testing chat completion with ${model}...\`);
+console.log("Testing chat completion with " + model + "...");
 const completion = await request("/chat/completions", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
