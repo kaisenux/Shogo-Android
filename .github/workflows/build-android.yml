@@ -36,6 +36,12 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Verify AI/ML API key and model
+        if: ${{ secrets.AIMLAPI_API_KEY != '' }}
+        env:
+          AIMLAPI_API_KEY: ${{ secrets.AIMLAPI_API_KEY }}
+        run: node scripts/test-aimlapi.mjs
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
